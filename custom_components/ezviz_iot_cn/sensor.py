@@ -219,10 +219,24 @@ class EzvizBatterySensor(EzvizDeviceEntity, SensorEntity):
         super().__init__(entry, device, self.entity_description.key)
 
     @property
+    def _metadata_device(self) -> EzvizDevice | None:
+        """Return the device instance carrying status/get fields such as battery."""
+        return next(
+            (
+                device
+                for device in self._metadata_coordinator.data.devices
+                if device.serial == self._device_serial
+            ),
+            None,
+        )
+
+    @property
     @override
     def native_value(self) -> int | None:
         """Return the last verified battery percentage."""
-        device = self.current_device
+        device = self._metadata_device
+        if device is None:
+            device = self.current_device
         return device.battery if device is not None else None
 
 
