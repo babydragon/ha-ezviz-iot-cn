@@ -54,6 +54,6 @@ class AlarmControlEvidenceRegistry:
                 if identity.version != 5 or str(identity) != key:
                     continue
                 restored[key] = AlarmLightProtocol(raw_protocol)
-            except TypeError, ValueError:
+            except (TypeError, ValueError):
                 continue
         self._light_protocols = restored

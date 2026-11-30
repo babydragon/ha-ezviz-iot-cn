@@ -98,7 +98,7 @@ def _bounded_interval(
         value = default
     try:
         seconds = int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         seconds = default
     return timedelta(seconds=max(minimum, min(maximum, seconds)))
 
@@ -173,30 +173,49 @@ class EzvizMetadataCoordinator(_EzvizCoordinator[MetadataSnapshot]):
             raise first_connection_error
         return tuple(capabilities)
 
-    async def _async_enrich_alarm_sound_modes(
+    async def _async_enrich_device_status(
         self,
         devices: tuple[EzvizDevice, ...],
         capabilities: tuple[EzvizCapabilities, ...],
     ) -> tuple[EzvizDevice, ...]:
-        """Add verified alarm-sound state without blocking other metadata."""
+        """Add alarm-sound and battery state from one status call per device."""
         by_serial = {item.device_serial: item for item in capabilities}
         enriched: list[EzvizDevice] = []
         for device in devices:
             capability = by_serial.get(device.serial)
-            if (
-                device.is_shared
-                or capability is None
-                or not capability.supports_alarm_sound
-            ):
-                enriched.append(replace(device, alarm_sound_mode=None))
+            if device.is_shared or capability is None:
+                enriched.append(
+                    replace(device, alarm_sound_mode=None, battery=None)
+                )
                 continue
+            wants_sound = capability.supports_alarm_sound
+            # Battery is reported for every device regardless of capability flags.
             try:
-                mode = await self._client.async_get_alarm_sound_mode(device.serial)
+                status = await self._client.async_get_device_status(device.serial)
             except EzvizNotSupportedError:
-                mode = None
+                status = None
             except EzvizConnectionError:
-                mode = device.alarm_sound_mode
-            enriched.append(replace(device, alarm_sound_mode=mode))
+                enriched.append(
+                    replace(
+                        device,
+                        alarm_sound_mode=(
+                            device.alarm_sound_mode if wants_sound else None
+                        ),
+                    )
+                )
+                continue
+            if status is None:
+                enriched.append(
+                    replace(device, alarm_sound_mode=None, battery=None)
+                )
+                continue
+            enriched.append(
+                replace(
+                    device,
+                    alarm_sound_mode=status.alarm_sound_mode if wants_sound else None,
+                    battery=status.battery,
+                )
+            )
         return tuple(enriched)
 
     async def _async_enrich_alarm_light_states(
@@ -296,7 +315,7 @@ class EzvizMetadataCoordinator(_EzvizCoordinator[MetadataSnapshot]):
                 if channel.device_serial in included_serials
             )
             capabilities = await self._async_collect_capabilities(devices)
-            devices = await self._async_enrich_alarm_sound_modes(devices, capabilities)
+            devices = await self._async_enrich_device_status(devices, capabilities)
             devices, reasons = await self._async_enrich_alarm_light_states(
                 devices, channels, capabilities
             )

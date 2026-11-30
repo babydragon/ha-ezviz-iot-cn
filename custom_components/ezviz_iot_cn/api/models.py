@@ -97,6 +97,15 @@ class EzvizDevice:
     is_shared: bool = False
     alarm_light_enabled: bool | None = None
     alarm_light_protocol: AlarmLightProtocol | None = None
+    battery: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EzvizDeviceStatus:
+    """Normalized subset of one device/status/get response."""
+
+    alarm_sound_mode: AlarmSoundMode | None
+    battery: int | None
 
 
 @dataclass(frozen=True, slots=True)

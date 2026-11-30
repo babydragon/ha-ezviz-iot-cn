@@ -19,6 +19,7 @@ from .models import (
     EzvizCapture,
     EzvizChannel,
     EzvizDevice,
+    EzvizDeviceStatus,
     EzvizPage,
 )
 
@@ -184,12 +185,41 @@ def parse_device_page(payload: JsonMapping) -> EzvizPage[EzvizDevice]:
     return _page(payload, tuple(devices))
 
 
+def _optional_battery(value: Any) -> int | None:
+    """Return a 0-100 percentage, or None when the field is absent or unusable."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    if value < 0 or value > 100:
+        return None
+    return value
+
+
+def parse_device_status(payload: JsonMapping) -> EzvizDeviceStatus:
+    """Parse one device status response once for every field we expose."""
+    data = _mapping(_success_data(payload), "data")
+    # EZVIZ publishes the battery field misspelled as "battryStatus"; a correctly
+    # spelled "batteryStatus" is accepted too in case the platform gets fixed.
+    raw_battery = (
+        data["battryStatus"]
+        if "battryStatus" in data
+        else data.get("batteryStatus")
+    )
+    return EzvizDeviceStatus(
+        alarm_sound_mode=_optional_sound_mode(data.get("alarmSoundMode")),
+        battery=_optional_battery(raw_battery),
+    )
+
+
 def parse_device_status_alarm_sound_mode(
     payload: JsonMapping,
 ) -> AlarmSoundMode | None:
     """Parse the writable alarm-sound mode from one device status response."""
-    data = _mapping(_success_data(payload), "data")
-    return _optional_sound_mode(data.get("alarmSoundMode"))
+    return parse_device_status(payload).alarm_sound_mode
+
+
+def parse_device_status_battery(payload: JsonMapping) -> int | None:
+    """Parse the battery percentage from one device status response."""
+    return parse_device_status(payload).battery
 
 
 def parse_alarm_light_state(

@@ -189,7 +189,7 @@ async def async_handle_native_webhook(
     try:
         payload = json.loads(body)
         message_id = _parse_ack_message_id(payload)
-    except UnicodeDecodeError, json.JSONDecodeError, EzvizProtocolError:
+    except (UnicodeDecodeError, json.JSONDecodeError, EzvizProtocolError):
         return Response(status=HTTPStatus.BAD_REQUEST)
 
     runtime = entry.runtime_data

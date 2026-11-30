@@ -137,6 +137,7 @@
       }
     },
     "sensor": {
+      "battery": {"name": "Battery"},
       "local_api_requests": {"name": "Local API requests since startup"},
       "local_api_rate_limits": {"name": "Local API rate limits since startup"},
       "last_alarm_type": {"name": "Recent alarm type"},

@@ -31,6 +31,7 @@ from .models import (
     EzvizCapture,
     EzvizChannel,
     EzvizDevice,
+    EzvizDeviceStatus,
     EzvizPage,
     PtzDirection,
 )
@@ -41,7 +42,7 @@ from .parser import (
     parse_capture,
     parse_channel_page,
     parse_device_page,
-    parse_device_status_alarm_sound_mode,
+    parse_device_status,
     parse_token,
 )
 from .usage import ApiUsageSnapshot, ApiUsageTracker
@@ -219,17 +220,33 @@ class EzvizApiClient:
         )
         return parse_capabilities(payload, device_serial=device_serial)
 
-    async def async_get_alarm_sound_mode(
+    async def async_get_device_status(
         self,
         device_serial: str,
-    ) -> AlarmSoundMode | None:
-        """Return the writable alarm-sound mode reported by device status."""
+    ) -> EzvizDeviceStatus:
+        """Return the normalized device status block for one device."""
         payload = await self._async_request_json(
             DEVICE_STATUS_URL,
             {"deviceSerial": device_serial, "channel": 1},
             retryable=True,
         )
-        return parse_device_status_alarm_sound_mode(payload)
+        return parse_device_status(payload)
+
+    async def async_get_alarm_sound_mode(
+        self,
+        device_serial: str,
+    ) -> AlarmSoundMode | None:
+        """Return the writable alarm-sound mode reported by device status."""
+        status = await self.async_get_device_status(device_serial)
+        return status.alarm_sound_mode
+
+    async def async_get_battery_status(
+        self,
+        device_serial: str,
+    ) -> int | None:
+        """Return the battery percentage reported by the same status endpoint."""
+        status = await self.async_get_device_status(device_serial)
+        return status.battery
 
     async def async_get_alarm_light_state(
         self,

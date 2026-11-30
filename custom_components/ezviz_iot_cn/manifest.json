@@ -1,13 +1,17 @@
 {
   "domain": "ezviz_iot_cn",
   "name": "EZVIZ IoT CN",
-  "codeowners": ["@wxyjay"],
+  "codeowners": [
+    "@wxyjay"
+  ],
   "config_flow": true,
-  "dependencies": ["webhook"],
+  "dependencies": [
+    "webhook"
+  ],
   "documentation": "https://github.com/wxyjay/ha-ezviz-iot-cn",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/wxyjay/ha-ezviz-iot-cn/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

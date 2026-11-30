@@ -11,6 +11,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -21,6 +22,7 @@ from .coordinator import MetadataSnapshot
 from .entity import (
     EzvizAlarmEntity,
     EzvizCallingEntity,
+    EzvizDeviceEntity,
     async_setup_dynamic_entities,
     devices_by_serial,
     hub_device_info,
@@ -63,6 +65,13 @@ API_RATE_LIMITS_DESCRIPTION = SensorEntityDescription(
     translation_key="local_api_rate_limits",
     native_unit_of_measurement="events",
     entity_category=EntityCategory.DIAGNOSTIC,
+)
+BATTERY_DESCRIPTION = SensorEntityDescription(
+    key="battery",
+    translation_key="battery",
+    device_class=SensorDeviceClass.BATTERY,
+    native_unit_of_measurement="%",
+    state_class=SensorStateClass.MEASUREMENT,
 )
 USAGE_UPDATE_INTERVAL = 60
 
@@ -147,7 +156,11 @@ def _entities_for_snapshot(
 ) -> Iterable[SensorEntity]:
     devices = devices_by_serial(snapshot)
     observed = entry.runtime_data.observed_registry
-    entities: list[SensorEntity] = []
+    entities: list[SensorEntity] = [
+        EzvizBatterySensor(entry, device)
+        for device in snapshot.devices
+        if device.battery is not None
+    ]
     for channel in snapshot.channels:
         device = devices.get(channel.device_serial)
         if device is None:
@@ -195,6 +208,22 @@ def _entities_for_snapshot(
                 )
             )
     return entities
+
+
+class EzvizBatterySensor(EzvizDeviceEntity, SensorEntity):
+    """Battery percentage reported by the EZVIZ Open Platform device status."""
+
+    entity_description = BATTERY_DESCRIPTION
+
+    def __init__(self, entry: EzvizConfigEntry, device: EzvizDevice) -> None:
+        super().__init__(entry, device, self.entity_description.key)
+
+    @property
+    @override
+    def native_value(self) -> int | None:
+        """Return the last verified battery percentage."""
+        device = self.current_device
+        return device.battery if device is not None else None
 
 
 class EzvizLastAlarmSensor(EzvizAlarmEntity, SensorEntity):

@@ -61,6 +61,7 @@
       }
     },
     "sensor": {
+      "battery": {"default": "mdi:battery"},
       "local_api_requests": {"default": "mdi:counter"},
       "local_api_rate_limits": {"default": "mdi:alert-circle-outline"},
       "last_alarm_type": {"default": "mdi:alarm"},

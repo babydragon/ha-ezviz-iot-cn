@@ -46,7 +46,7 @@ def _bounded_int_option(
         value = default
     try:
         parsed = int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         parsed = default
     return max(minimum, min(maximum, parsed))
 

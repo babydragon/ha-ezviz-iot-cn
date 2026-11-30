@@ -137,6 +137,7 @@
       }
     },
     "sensor": {
+      "battery": {"name": "电量"},
       "local_api_requests": {"name": "本次运行 API 请求次数"},
       "local_api_rate_limits": {"name": "本次运行 API 限流次数"},
       "last_alarm_type": {"name": "最近告警类型"},

@@ -386,7 +386,7 @@ def _capture_interval(entry: EzvizConfigEntry) -> int:
     value = entry.options.get(CONF_CAPTURE_INTERVAL, DEFAULT_CAPTURE_INTERVAL)
     try:
         interval = int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         interval = DEFAULT_CAPTURE_INTERVAL
     return max(MIN_CAPTURE_INTERVAL, min(MAX_CAPTURE_INTERVAL, interval))
 

@@ -655,6 +655,6 @@ def _positive_int(value: Any, default: int) -> int:
         return default
     try:
         parsed = int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return default
     return parsed if parsed > 0 else default
