@@ -49,7 +49,7 @@ from .filtering import device_is_included, include_shared_devices
 
 _LOGGER = logging.getLogger(__name__)
 _ALARM_LOOKBACK = timedelta(hours=24)
-_ALARM_OVERLAP = timedelta(seconds=60)
+_ALARM_OVERLAP = timedelta(minutes=15)
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import override
 
 from homeassistant.components.image import ImageEntity, ImageEntityDescription
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .api.errors import EzvizError
 from .api.models import EzvizChannel, EzvizDevice
@@ -237,6 +238,7 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
         self._kind = kind
         self._reconciler = entry.runtime_data.reconciler
         self._cache_key = ImageCacheKey(device.serial, channel.channel_no, kind)
+        self._last_fetch_attempt: datetime | None = None
 
     @property
     def _buffer(self) -> ImageBuffer | None:
@@ -345,8 +347,17 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
         image_url, event_time = state
         if image_url is None:
             return
-        if (buffer := self._buffer) is not None and buffer.updated_at >= event_time:
+        if (
+            buffer := self._buffer
+        ) is not None and buffer.updated_at >= event_time and buffer.complete:
             return
+        now = dt_util.utcnow()
+        if (
+            self._last_fetch_attempt is not None
+            and now - self._last_fetch_attempt < EVENT_IMAGE_RETRY_INTERVAL
+        ):
+            return
+        self._last_fetch_attempt = now
 
         async def download() -> tuple[bytes, str]:
             return await self._entry.runtime_data.client.async_download_image(image_url)
@@ -379,9 +390,10 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
             )
         if content is None or content_type is None:
             return
-        if not _jpeg_is_complete(content, content_type):
+        complete = _jpeg_is_complete(content, content_type)
+        if not complete:
             _LOGGER.debug(
-                "EZVIZ event image still incomplete after %s attempts; using last copy",
+                "EZVIZ event image still incomplete after %s attempts; caching it for retry",
                 IMAGE_FETCH_ATTEMPTS,
             )
         self._entry.runtime_data.image_cache.set(
@@ -389,6 +401,7 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
             content,
             content_type,
             event_time,
+            complete=complete,
         )
 
 
@@ -396,6 +409,7 @@ _JPEG_START = b"\xff\xd8"
 _JPEG_END = b"\xff\xd9"
 IMAGE_FETCH_ATTEMPTS = 3
 IMAGE_FETCH_RETRY_DELAY = 2.0
+EVENT_IMAGE_RETRY_INTERVAL = timedelta(seconds=60)
 
 
 def _jpeg_is_complete(content: bytes, content_type: str) -> bool:

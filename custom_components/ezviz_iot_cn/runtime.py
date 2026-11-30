@@ -56,6 +56,7 @@ class ImageBuffer:
     content: bytes
     content_type: str
     updated_at: datetime
+    complete: bool = True
 
 
 ImageListener = Callable[[ImageBuffer], None]
@@ -97,6 +98,8 @@ class EzvizImageCache:
         content: bytes,
         content_type: str,
         updated_at: datetime,
+        *,
+        complete: bool = True,
     ) -> None:
         """Replace one slot after enforcing content and memory bounds."""
         if len(content) > MAX_IMAGE_BYTES:
@@ -104,7 +107,7 @@ class EzvizImageCache:
         normalized_type = content_type.split(";", 1)[0].strip().lower()
         if not normalized_type.startswith("image/"):
             raise ValueError("Image cache content type must be an image")
-        buffer = ImageBuffer(content, normalized_type, updated_at)
+        buffer = ImageBuffer(content, normalized_type, updated_at, complete)
         self._buffers[key] = buffer
         for listener in tuple(self._listeners.get(key, ())):
             listener(buffer)
