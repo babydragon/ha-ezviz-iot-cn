@@ -124,6 +124,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: EzvizConfigEntry) -> boo
         await state_coordinator.async_config_entry_first_refresh()
         if entry.options.get(CONF_ENABLE_ALARM_POLLING, True):
             await alarm_coordinator.async_config_entry_first_refresh()
+            # DataUpdateCoordinator only re-schedules itself while it has a
+            # listener (async_add_listener -> _schedule_refresh; _async_refresh
+            # reschedules only ``if self._listeners``). Alarm entities read the
+            # shared EventReconciler instead of subscribing, so without this the
+            # alarm poll ran once at setup and never again on HA 2026.11.
+            entry.async_on_unload(alarm_coordinator.async_add_listener(lambda: None))
         else:
             alarm_coordinator.update_interval = None
             alarm_coordinator.async_set_updated_data(AlarmSnapshot((), 0))
