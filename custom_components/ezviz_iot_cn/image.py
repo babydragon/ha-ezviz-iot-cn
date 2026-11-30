@@ -351,23 +351,60 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
         async def download() -> tuple[bytes, str]:
             return await self._entry.runtime_data.client.async_download_image(image_url)
 
-        try:
-            (
-                content,
-                content_type,
-            ) = await self._entry.runtime_data.scheduler.async_submit(
-                download,
-                priority=RequestPriority.ALARM,
+        content: bytes | None = None
+        content_type: str | None = None
+        for attempt in range(IMAGE_FETCH_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(IMAGE_FETCH_RETRY_DELAY * attempt)
+            try:
+                fetched_content, fetched_type = (
+                    await self._entry.runtime_data.scheduler.async_submit(
+                        download,
+                        priority=RequestPriority.ALARM,
+                    )
+                )
+            except EzvizError:
+                _LOGGER.debug(
+                    "Unable to refresh an EZVIZ event image (attempt %s)",
+                    attempt + 1,
+                )
+                continue
+            content, content_type = fetched_content, fetched_type
+            if _jpeg_is_complete(content, content_type):
+                break
+            _LOGGER.debug(
+                "EZVIZ event image looks incomplete on attempt %s (bytes=%s)",
+                attempt + 1,
+                len(content),
             )
-        except EzvizError:
-            _LOGGER.debug("Unable to refresh an EZVIZ event image")
+        if content is None or content_type is None:
             return
+        if not _jpeg_is_complete(content, content_type):
+            _LOGGER.debug(
+                "EZVIZ event image still incomplete after %s attempts; using last copy",
+                IMAGE_FETCH_ATTEMPTS,
+            )
         self._entry.runtime_data.image_cache.set(
             self._cache_key,
             content,
             content_type,
             event_time,
         )
+
+
+_JPEG_START = b"\xff\xd8"
+_JPEG_END = b"\xff\xd9"
+IMAGE_FETCH_ATTEMPTS = 3
+IMAGE_FETCH_RETRY_DELAY = 2.0
+
+
+def _jpeg_is_complete(content: bytes, content_type: str) -> bool:
+    """Return True when a JPEG payload carries its end-of-image marker."""
+    if content_type != "image/jpeg":
+        return True
+    if not content.startswith(_JPEG_START):
+        return True
+    return content.rstrip(b"\x00").endswith(_JPEG_END)
 
 
 def _capture_targets(snapshot: MetadataSnapshot) -> tuple[EzvizChannel, ...]:
