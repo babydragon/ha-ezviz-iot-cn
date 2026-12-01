@@ -392,6 +392,17 @@ class EzvizCachedImage(EzvizChannelEntity, ImageEntity):
             return
         complete = _jpeg_is_complete(content, content_type)
         if not complete:
+            existing = self._entry.runtime_data.image_cache.get(self._cache_key)
+            if existing is not None and existing.complete:
+                # Never replace a good picture with a truncated one: the UI
+                # would render half an image. Keep the previous complete frame
+                # until a later alarm delivers a full one.
+                _LOGGER.debug(
+                    "EZVIZ event image still incomplete after %s attempts; "
+                    "keeping the previous complete image",
+                    IMAGE_FETCH_ATTEMPTS,
+                )
+                return
             _LOGGER.debug(
                 "EZVIZ event image still incomplete after %s attempts; caching it for retry",
                 IMAGE_FETCH_ATTEMPTS,

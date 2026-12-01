@@ -138,6 +138,11 @@ def create_image_downloader(*, timeout: float = 10.0) -> EzvizImageDownloader:
         resolver=resolver,
         family=socket.AF_UNSPEC,
         ttl_dns_cache=60,
+        # EZVIZ image hosts stall or return empty bodies when a keep-alive
+        # connection is reused (measured 2026-12-01: first request 58832 bytes,
+        # second request 0 bytes after a 25s hang). Event images are fetched
+        # on demand and rarely, so a fresh connection per download is cheap.
+        force_close=True,
     )
     session = ClientSession(
         connector=connector,
