@@ -110,9 +110,23 @@ class EzvizImageDownloader:
                         ) from err
                     if declared_size > MAX_IMAGE_BYTES:
                         raise EzvizProtocolError("Image exceeds the 8 MiB size limit")
-                content = await response.content.read(MAX_IMAGE_BYTES + 1)
-                if len(content) > MAX_IMAGE_BYTES:
-                    raise EzvizProtocolError("Image exceeds the 8 MiB size limit")
+                # StreamReader.read(n) returns as soon as *some* bytes are
+                # buffered -- it does not wait for n bytes or EOF. A single
+                # call therefore truncates the body at whatever the TLS/socket
+                # buffer happened to deliver (measured 2026-12-01: 16260 bytes
+                # of a 61552-byte JPEG, identical across 17 of 18 attempts).
+                # Loop until EOF instead.
+                chunks: list[bytes] = []
+                total = 0
+                while True:
+                    chunk = await response.content.read(64 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_IMAGE_BYTES:
+                        raise EzvizProtocolError("Image exceeds the 8 MiB size limit")
+                    chunks.append(chunk)
+                content = b"".join(chunks)
                 content_type = response.headers.get(
                     "Content-Type"
                 ) or response.headers.get("content-type")
